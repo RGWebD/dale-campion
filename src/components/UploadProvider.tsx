@@ -8,10 +8,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { FamilyGroup, SectionId } from "@/lib/types";
+import type { FamilyGroup } from "@/lib/types";
 
 export interface UploadDraft {
-  section: SectionId;
+  section: string;
   familyGroup?: FamilyGroup | "";
   files: File[];
 }

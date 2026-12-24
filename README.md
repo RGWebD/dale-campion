@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-The app runs at `http://127.0.0.1:43123`. Posts, gear, places, and uploaded media stay in this browser.
+The app runs at `http://127.0.0.1:43123`. Posts, gear, places, custom categories, and uploaded media stay in this browser.
 
 ## Production build
 
@@ -23,4 +23,4 @@ The production files are written to `docs/`, including `.nojekyll` and `404.html
 
 ## Archive ownership
 
-Use Settings to export or import a full JSON backup of posts, gear, places, and uploaded media.
+Use Settings to export or import a full JSON backup of posts, gear, places, custom categories, and uploaded media.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SECTION_META, type MediaItem } from "@/lib/types";
+import { categoryLabel, SECTION_META, type MediaItem } from "@/lib/types";
 import { AddButton } from "./AddButton";
 import { Link } from "./Link";
 import { Cinema, FeatureFrame } from "./MediaStage";
@@ -22,6 +22,12 @@ export function HomeView() {
     SECTION_META.nancy,
     SECTION_META.motorcycle,
     SECTION_META.family,
+    ...archive.categories.map((category) => ({
+      href: `/c/${category.id}`,
+      label: category.label,
+      kicker: "Category",
+      intro: "Photographs, short films, and notes saved to this category.",
+    })),
     { href: "/gear", label: "Gear", kicker: "Kit", intro: "Cameras, the motorcycle, travel, and trail gear." },
     SECTION_META.journal,
     { href: "/places", label: "Visited Places", kicker: "Log", intro: "Parks, countries, and motorcycle routes." },
@@ -77,7 +83,7 @@ export function HomeView() {
           {latest.map((post) => (
             <Link key={post.id} href={`/journal/${post.id}`} className="dispatch">
               <p className="meta">
-                {SECTION_META[post.section].label}
+                {categoryLabel(post.section, archive.categories)}
                 {post.location ? ` · ${post.location}` : ""}
                 {post.occurredOn ? ` · ${post.occurredOn}` : ""}
               </p>

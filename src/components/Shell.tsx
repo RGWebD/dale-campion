@@ -3,19 +3,22 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { sectionFromPath } from "@/lib/files";
 import { useHashRoute } from "@/lib/router";
-import { SECTION_META } from "@/lib/types";
+import { categoryHref, categoryLabel } from "@/lib/types";
 import { Link } from "./Link";
 import { useArchive, useCanEdit } from "./Providers";
 import { QuickUpload } from "./QuickUpload";
 import { useUpload } from "./UploadProvider";
 
-const NAV = [
+const NAV_START = [
   { href: "/", label: "Home" },
   { href: "/parks", label: "Parks" },
   { href: "/overseas", label: "Overseas" },
   { href: "/nancy", label: "Nancy" },
   { href: "/motorcycle", label: "Motorcycle" },
   { href: "/family", label: "Family" },
+];
+
+const NAV_END = [
   { href: "/gear", label: "Gear" },
   { href: "/journal", label: "Journal" },
   { href: "/places", label: "Places" },
@@ -24,14 +27,14 @@ const NAV = [
 
 export function Shell({ children }: { children: ReactNode }) {
   const { path: pathname } = useHashRoute();
-  const { mode, setMode, unlocked, unlock, hasPasscode } = useArchive();
+  const { archive, mode, setMode, unlocked, unlock, hasPasscode } = useArchive();
   const canEdit = useCanEdit();
   const { openUpload, toast } = useUpload();
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState("");
   const [dropActive, setDropActive] = useState(false);
   const section = sectionFromPath(pathname);
-  const sectionLabel = SECTION_META[section].label;
+  const sectionLabel = categoryLabel(section, archive.categories);
 
   useEffect(() => {
     if (!canEdit) return;
@@ -143,7 +146,27 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <nav className="nav-row" aria-label="Sections">
-          {NAV.map((item) => (
+          {NAV_START.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="nav-link"
+              aria-current={pathname === item.href ? "page" : undefined}
+            >
+              {item.label}
+            </Link>
+          ))}
+          {archive.categories.map((category) => (
+            <Link
+              key={category.id}
+              href={categoryHref(category.id)}
+              className="nav-link"
+              aria-current={pathname === categoryHref(category.id) ? "page" : undefined}
+            >
+              {category.label}
+            </Link>
+          ))}
+          {NAV_END.map((item) => (
             <Link
               key={item.href}
               href={item.href}

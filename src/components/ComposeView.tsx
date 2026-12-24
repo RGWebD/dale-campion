@@ -4,7 +4,8 @@ import { useMemo, useState, type DragEvent, type FormEvent } from "react";
 import { capturePoster, readImageSize } from "@/lib/poster";
 import { navigate, useHashRoute } from "@/lib/router";
 import { addPostMedia, createPost, deleteMedia, updatePost } from "@/lib/store";
-import { SECTIONS, type FamilyGroup, type SectionId } from "@/lib/types";
+import { isBuiltinSection, type FamilyGroup } from "@/lib/types";
+import { CategoryPicker } from "./CategoryPicker";
 import { useArchive, useCanEdit } from "./Providers";
 
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
@@ -15,13 +16,15 @@ export function ComposeView() {
   const { archive, refresh } = useArchive();
   const canEdit = useCanEdit();
   const editing = archive.posts.find((post) => post.id === query.get("id"));
-  const initialSection = (query.get("section") as SectionId | null) ?? editing?.section ?? "journal";
+  const requestedSection = query.get("section") ?? editing?.section ?? "journal";
+  const initialSection =
+    isBuiltinSection(requestedSection) || archive.categories.some((category) => category.id === requestedSection)
+      ? requestedSection
+      : "journal";
 
   const [title, setTitle] = useState(editing?.title ?? "");
   const [body, setBody] = useState(editing?.body ?? "");
-  const [section, setSection] = useState<SectionId>(
-    SECTIONS.includes(initialSection) ? initialSection : "journal",
-  );
+  const [section, setSection] = useState(initialSection);
   const [familyGroup, setFamilyGroup] = useState<FamilyGroup | "">(editing?.familyGroup ?? "");
   const [location, setLocation] = useState(editing?.location ?? "");
   const [occurredOn, setOccurredOn] = useState(editing?.occurredOn ?? "");
@@ -112,31 +115,12 @@ export function ComposeView() {
         <label htmlFor="title">Title</label>
         <input id="title" value={title} onChange={(event) => setTitle(event.target.value)} />
       </div>
-      <div className="field">
-        <label htmlFor="section">Section</label>
-        <select id="section" value={section} onChange={(event) => setSection(event.target.value as SectionId)}>
-          <option value="parks">National Park Trips</option>
-          <option value="overseas">European & Overseas Trips</option>
-          <option value="nancy">Travel with Nancy</option>
-          <option value="motorcycle">Motorcycle Adventures</option>
-          <option value="family">Family</option>
-          <option value="journal">Journal</option>
-        </select>
-      </div>
-      {section === "family" ? (
-        <div className="field">
-          <label htmlFor="family">Family group</label>
-          <select
-            id="family"
-            value={familyGroup}
-            onChange={(event) => setFamilyGroup(event.target.value as FamilyGroup | "")}
-          >
-            <option value="">All Family</option>
-            <option value="kids">Dale & His Three Kids</option>
-            <option value="nancy-reese">Dale, Nancy, Reese & Brother</option>
-          </select>
-        </div>
-      ) : null}
+      <CategoryPicker
+        value={section}
+        familyGroup={familyGroup}
+        onChange={setSection}
+        onFamilyGroup={setFamilyGroup}
+      />
       <div className="field">
         <label htmlFor="date">Date</label>
         <input id="date" type="date" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} />

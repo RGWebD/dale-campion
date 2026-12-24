@@ -11,6 +11,7 @@ import { SettingsView } from "./components/SettingsView";
 import { Shell } from "./components/Shell";
 import { UploadProvider } from "./components/UploadProvider";
 import { useHashRoute } from "./lib/router";
+import { useArchive } from "./components/Providers";
 import type { SectionId } from "./lib/types";
 
 const SECTIONS: Exclude<SectionId, "journal">[] = ["parks", "overseas", "nancy", "motorcycle", "family"];
@@ -30,6 +31,7 @@ function NotFound() {
 
 function Routes() {
   const { path } = useHashRoute();
+  const { archive } = useArchive();
   if (path === "/" || path === "") return <HomeView />;
   if (path === "/journal") return <JournalView />;
   if (path.startsWith("/journal/")) return <EssayView id={decodeURIComponent(path.slice("/journal/".length))} />;
@@ -39,6 +41,10 @@ function Routes() {
   if (path === "/compose") return <ComposeView />;
   const section = SECTIONS.find((item) => path === `/${item}`);
   if (section) return <SectionView section={section} />;
+  if (path.startsWith("/c/")) {
+    const id = decodeURIComponent(path.slice("/c/".length));
+    if (archive.categories.some((category) => category.id === id)) return <SectionView section={id} />;
+  }
   return <NotFound />;
 }
 

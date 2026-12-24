@@ -2,7 +2,7 @@
 
 import { navigate } from "@/lib/router";
 import { deletePost } from "@/lib/store";
-import { SECTION_META } from "@/lib/types";
+import { categoryHref, categoryLabel } from "@/lib/types";
 import { Link } from "./Link";
 import { MediaOpener } from "./MediaStage";
 import { useArchive, useCanEdit } from "./Providers";
@@ -30,12 +30,12 @@ export function EssayView({ id }: { id: string }) {
     if (!post || !window.confirm("Delete this entry?")) return;
     await deletePost(post.id);
     await refresh();
-    navigate(SECTION_META[post.section].href);
+    navigate(categoryHref(post.section));
   }
 
   return (
     <article className="essay">
-      <p className="kicker">{SECTION_META[post.section].label}</p>
+      <p className="kicker">{categoryLabel(post.section, archive.categories)}</p>
       <h1>{post.title}</h1>
       {[post.occurredOn, post.location, post.routeName, post.mileage].filter(Boolean).length > 0 ? (
         <p className="date-line">
@@ -71,8 +71,8 @@ export function EssayView({ id }: { id: string }) {
       ))}
       {post.media.length > 1 ? <MediaOpener items={post.media} /> : null}
       <p style={{ marginTop: 36 }}>
-        <Link href={SECTION_META[post.section].href} className="text-link">
-          Back to {SECTION_META[post.section].label}
+        <Link href={categoryHref(post.section)} className="text-link">
+          Back to {categoryLabel(post.section, archive.categories)}
         </Link>
       </p>
     </article>

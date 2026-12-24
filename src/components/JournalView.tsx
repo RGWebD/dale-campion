@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { SECTION_META, type SectionId } from "@/lib/types";
+import { categoryLabel, SECTION_META } from "@/lib/types";
 import { AddButton } from "./AddButton";
 import { Link } from "./Link";
 import { useArchive } from "./Providers";
 
-const FILTERS: { id: "all" | SectionId; label: string }[] = [
+const FILTERS: { id: string; label: string }[] = [
   { id: "all", label: "All" },
   { id: "parks", label: "Parks" },
   { id: "overseas", label: "Overseas" },
@@ -19,7 +19,11 @@ const FILTERS: { id: "all" | SectionId; label: string }[] = [
 export function JournalView() {
   const { archive } = useArchive();
   const [query, setQuery] = useState("");
-  const [section, setSection] = useState<"all" | SectionId>("all");
+  const [section, setSection] = useState("all");
+  const filters = [
+    ...FILTERS,
+    ...archive.categories.map((category) => ({ id: category.id, label: category.label })),
+  ];
 
   const posts = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -55,7 +59,7 @@ export function JournalView() {
         />
       </div>
       <div className="filter-row">
-        {FILTERS.map((filter) => (
+        {filters.map((filter) => (
           <button
             key={filter.id}
             className="pill"
@@ -71,7 +75,7 @@ export function JournalView() {
         {posts.map((post) => (
           <Link key={post.id} href={`/journal/${post.id}`} className="journal-row">
             <p className="meta">
-              {SECTION_META[post.section].label}
+              {categoryLabel(post.section, archive.categories)}
               {post.location ? ` · ${post.location}` : ""}
               {post.occurredOn ? ` · ${post.occurredOn}` : ""}
             </p>

@@ -1,4 +1,3 @@
-import type { SectionId } from "./types";
 
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i;
 const VIDEO_EXT = /\.(mp4|mov|webm|m4v)$/i;
@@ -10,12 +9,13 @@ export function classifyFile(file: File): "photo" | "video" | null {
   return null;
 }
 
-export function sectionFromPath(pathname: string): SectionId {
+export function sectionFromPath(pathname: string): string {
   if (pathname.startsWith("/parks")) return "parks";
   if (pathname.startsWith("/overseas")) return "overseas";
   if (pathname.startsWith("/nancy")) return "nancy";
   if (pathname.startsWith("/motorcycle")) return "motorcycle";
   if (pathname.startsWith("/family")) return "family";
+  if (pathname.startsWith("/c/")) return decodeURIComponent(pathname.slice(3));
   return "journal";
 }
 

@@ -8,11 +8,12 @@ import type {
   GearItem,
   MediaItem,
   MediaKind,
+  CustomCategory,
   Place,
   PlaceKind,
   Post,
-  SectionId,
 } from "./types";
+import { isBuiltinSection } from "./types";
 import {
   MAX_PHOTO_BYTES,
   MAX_POSTER_BYTES,
@@ -22,7 +23,6 @@ import {
   asGearCategory,
   asOptionalText,
   asPlaceKind,
-  asSection,
   asTags,
   asText,
 } from "./validate";
@@ -50,7 +50,7 @@ interface StoredPost {
   id: string;
   title: string;
   body: string;
-  section: SectionId;
+  section: string;
   familyGroup: FamilyGroup | null;
   location: string | null;
   occurredOn: string | null;
@@ -78,6 +78,7 @@ interface StoredState {
   gear: StoredGear[];
   places: Place[];
   media: StoredMedia[];
+  categories: CustomCategory[];
 }
 
 export interface PostInput {
@@ -350,6 +351,7 @@ function seedState(): StoredState {
       },
     ],
     places: [],
+    categories: [],
     media: [
       {
         id: "media-clip-1",
@@ -445,12 +447,58 @@ async function hydrateMedia(row: StoredMedia): Promise<MediaItem> {
   };
 }
 
+function normalizeState(state: StoredState): StoredState {
+  return {
+    ...state,
+    categories: Array.isArray(state.categories) ? state.categories : [],
+  };
+}
+
 async function ensureState(): Promise<StoredState> {
   const existing = await readState();
-  if (existing) return existing;
+  if (existing) {
+    const normalized = normalizeState(existing);
+    if (!Array.isArray(existing.categories)) await writeState(normalized);
+    return normalized;
+  }
   const seeded = seedState();
   await writeState(seeded);
   return seeded;
+}
+
+function resolveSection(value: unknown, categories: CustomCategory[]): string | null {
+  const section = asText(value, 80);
+  if (!section) return null;
+  if (isBuiltinSection(section)) return section;
+  return categories.some((category) => category.id === section) ? section : null;
+}
+
+const RESERVED_LABELS = new Set([
+  "parks",
+  "national park trips",
+  "national parks",
+  "overseas",
+  "european & overseas trips",
+  "nancy",
+  "travel with nancy",
+  "motorcycle",
+  "motorcycle adventures",
+  "family",
+  "journal",
+  "gear",
+  "places",
+  "settings",
+  "home",
+]);
+
+function cleanCategoryLabel(value: unknown): string {
+  return asText(value, 60);
+}
+
+function labelTaken(label: string, categories: CustomCategory[], exceptId?: string): boolean {
+  const needle = label.trim().toLowerCase();
+  if (RESERVED_LABELS.has(needle)) return true;
+  return categories.some((category) => category.id !== exceptId && category.label.trim().toLowerCase() === needle);
 }
 
 export async function loadArchive(): Promise<Archive> {
@@ -471,13 +519,53 @@ export async function loadArchive(): Promise<Archive> {
       ...item,
       photo: media.find((entry) => entry.gearId === item.id) ?? null,
     }));
-  return { posts, gear, places: state.places };
+  return { posts, gear, places: state.places, categories: state.categories };
+}
+
+export async function createCategory(labelInput: unknown): Promise<CustomCategory> {
+  const label = cleanCategoryLabel(labelInput);
+  if (!label) throw new Error("Give the category a name.");
+  const state = await ensureState();
+  if (labelTaken(label, state.categories)) throw new Error("That category name is already in use.");
+  const category: CustomCategory = {
+    id: newId("cat"),
+    label,
+    createdAt: nowIso(),
+  };
+  state.categories.push(category);
+  await writeState(state);
+  return category;
+}
+
+export async function renameCategory(id: string, labelInput: unknown): Promise<void> {
+  const label = cleanCategoryLabel(labelInput);
+  if (!label) throw new Error("Give the category a name.");
+  const state = await ensureState();
+  const category = state.categories.find((item) => item.id === id);
+  if (!category) throw new Error("Category not found.");
+  if (labelTaken(label, state.categories, id)) throw new Error("That category name is already in use.");
+  category.label = label;
+  await writeState(state);
+}
+
+export async function deleteCategory(id: string): Promise<void> {
+  const state = await ensureState();
+  if (!state.categories.some((item) => item.id === id)) throw new Error("Category not found.");
+  state.categories = state.categories.filter((item) => item.id !== id);
+  for (const post of state.posts) {
+    if (post.section === id) {
+      post.section = "journal";
+      post.familyGroup = null;
+      post.updatedAt = nowIso();
+    }
+  }
+  await writeState(state);
 }
 
 export async function createPost(input: PostInput): Promise<{ id: string }> {
-  const section = asSection(input.section);
-  if (!section) throw new Error("A section is required.");
   const state = await ensureState();
+  const section = resolveSection(input.section, state.categories);
+  if (!section) throw new Error("A section is required.");
   const stamp = nowIso();
   const post: StoredPost = {
     id: newId("post"),
@@ -503,7 +591,7 @@ export async function updatePost(id: string, input: PostInput): Promise<{ id: st
   const state = await ensureState();
   const post = state.posts.find((item) => item.id === id);
   if (!post) throw new Error("Entry not found.");
-  const section = asSection(input.section) ?? post.section;
+  const section = resolveSection(input.section, state.categories) ?? post.section;
   post.title = asText(input.title, 180) || post.title;
   post.body = asText(input.body, 40000);
   post.section = section;
@@ -737,6 +825,7 @@ export async function exportArchive(): Promise<Blob> {
     posts: state.posts,
     gear: state.gear,
     places: state.places,
+    categories: state.categories,
     media,
   };
   return new Blob([JSON.stringify(payload)], { type: "application/json" });
@@ -747,19 +836,34 @@ export async function importArchive(text: string): Promise<void> {
     posts?: unknown;
     gear?: unknown;
     places?: unknown;
+    categories?: unknown;
     media?: unknown;
   };
   if (!Array.isArray(body.posts) || !Array.isArray(body.gear) || !Array.isArray(body.places)) {
     throw new Error("That file is not a Dale Campion archive.");
   }
 
-  const next: StoredState = { posts: [], gear: [], places: [], media: [] };
+  const next: StoredState = { posts: [], gear: [], places: [], media: [], categories: [] };
+
+  if (Array.isArray(body.categories)) {
+    for (const raw of body.categories) {
+      const item = raw as Record<string, unknown>;
+      const id = asText(item.id, 80);
+      const label = cleanCategoryLabel(item.label);
+      if (!id || !label || isBuiltinSection(id) || labelTaken(label, next.categories)) continue;
+      next.categories.push({
+        id,
+        label,
+        createdAt: asText(item.createdAt, 40) || nowIso(),
+      });
+    }
+  }
 
   for (const raw of body.posts) {
     const post = raw as Record<string, unknown>;
     const id = asText(post.id, 80);
     const title = asText(post.title, 180);
-    const section = asSection(post.section);
+    const section = resolveSection(post.section, next.categories) ?? (asText(post.section, 80) ? "journal" : null);
     if (!id || !title || !section) continue;
     next.posts.push({
       id,

@@ -1,6 +1,6 @@
 "use client";
 
-import type { FamilyGroup, SectionId } from "@/lib/types";
+import type { FamilyGroup } from "@/lib/types";
 import { useCanEdit } from "./Providers";
 import { useUpload } from "./UploadProvider";
 
@@ -9,7 +9,7 @@ export function AddButton({
   familyGroup,
   label = "+ Add",
 }: {
-  section: SectionId;
+  section: string;
   familyGroup?: FamilyGroup | "";
   label?: string;
 }) {

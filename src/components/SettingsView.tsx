@@ -1,14 +1,16 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { exportArchive, importArchive } from "@/lib/store";
+import { deleteCategory, exportArchive, importArchive, renameCategory } from "@/lib/store";
 import { useArchive, useCanEdit } from "./Providers";
 
 export function SettingsView() {
-  const { refresh, mode, setMode, hasPasscode, setPasscode } = useArchive();
+  const { archive, refresh, mode, setMode, hasPasscode, setPasscode } = useArchive();
   const canEdit = useCanEdit();
   const [passcode, setPasscodeValue] = useState("");
   const [status, setStatus] = useState("");
+  const [editingId, setEditingId] = useState("");
+  const [editingLabel, setEditingLabel] = useState("");
 
   async function onExport() {
     let blob: Blob;
@@ -65,7 +67,7 @@ export function SettingsView() {
           <div className="section-block">
             <p className="kicker">Backup</p>
             <h2>Export and import</h2>
-            <p className="lede">Download a JSON archive of posts, gear, places, and uploaded media.</p>
+            <p className="lede">Download a JSON archive of posts, gear, places, custom categories, and uploaded media.</p>
             <div className="toolbar">
               <button className="quiet-button" type="button" onClick={onExport}>
                 Export archive
@@ -83,6 +85,98 @@ export function SettingsView() {
                 />
               </label>
             </div>
+          </div>
+          <div className="section-block">
+            <p className="kicker">Categories</p>
+            <h2>Custom categories</h2>
+            <p className="lede">Rename or remove a category you created while uploading. Entries in a removed category move to the Journal.</p>
+            {archive.categories.length === 0 ? (
+              <p className="notice">No custom categories yet. Create one from Save to when you upload.</p>
+            ) : (
+              <div className="category-list">
+                {archive.categories.map((category) => {
+                  const count = archive.posts.filter((post) => post.section === category.id).length;
+                  return (
+                    <div key={category.id} className="category-list-row">
+                      {editingId === category.id ? (
+                        <div className="category-create">
+                          <input
+                            value={editingLabel}
+                            aria-label={`Rename ${category.label}`}
+                            onChange={(event) => setEditingLabel(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                void renameCategory(category.id, editingLabel)
+                                  .then(() => refresh())
+                                  .then(() => {
+                                    setEditingId("");
+                                    setStatus("Category renamed.");
+                                  })
+                                  .catch((error: unknown) => {
+                                    setStatus(error instanceof Error ? error.message : "The category could not be renamed.");
+                                  });
+                              }
+                            }}
+                          />
+                          <button
+                            className="quiet-button"
+                            type="button"
+                            onClick={() => {
+                              void renameCategory(category.id, editingLabel)
+                                .then(() => refresh())
+                                .then(() => {
+                                  setEditingId("");
+                                  setStatus("Category renamed.");
+                                })
+                                .catch((error: unknown) => {
+                                  setStatus(error instanceof Error ? error.message : "The category could not be renamed.");
+                                });
+                            }}
+                          >
+                            Save name
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div>
+                            <h3>{category.label}</h3>
+                            <p className="meta">{count === 1 ? "1 entry" : `${count} entries`}</p>
+                          </div>
+                          <div className="toolbar">
+                            <button
+                              className="quiet-button"
+                              type="button"
+                              onClick={() => {
+                                setEditingId(category.id);
+                                setEditingLabel(category.label);
+                              }}
+                            >
+                              Rename
+                            </button>
+                            <button
+                              className="quiet-button"
+                              type="button"
+                              onClick={() => {
+                                const message = count
+                                  ? `Delete ${category.label}? Its entries will move to the Journal.`
+                                  : `Delete ${category.label}?`;
+                                if (!window.confirm(message)) return;
+                                void deleteCategory(category.id)
+                                  .then(() => refresh())
+                                  .then(() => setStatus("Category deleted."));
+                              }}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <form className="section-block" onSubmit={onPasscode}>
             <p className="kicker">Local lock</p>

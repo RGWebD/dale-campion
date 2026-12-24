@@ -9,6 +9,12 @@ export const SECTIONS = [
 
 export type SectionId = (typeof SECTIONS)[number];
 
+export interface CustomCategory {
+  id: string;
+  label: string;
+  createdAt: string;
+}
+
 export type FamilyGroup = "kids" | "nancy-reese";
 
 export type GearCategory = "camera" | "motorcycle" | "travel" | "hiking";
@@ -36,7 +42,7 @@ export interface Post {
   id: string;
   title: string;
   body: string;
-  section: SectionId;
+  section: string;
   familyGroup: FamilyGroup | null;
   location: string | null;
   occurredOn: string | null;
@@ -74,6 +80,35 @@ export interface Archive {
   posts: Post[];
   gear: GearItem[];
   places: Place[];
+  categories: CustomCategory[];
+}
+
+export function isBuiltinSection(value: string): value is SectionId {
+  return (SECTIONS as readonly string[]).includes(value);
+}
+
+export function categoryHref(section: string): string {
+  if (isBuiltinSection(section)) return SECTION_META[section].href;
+  return `/c/${section}`;
+}
+
+export function categoryLabel(section: string, categories: CustomCategory[]): string {
+  if (isBuiltinSection(section)) return SECTION_META[section].label;
+  return categories.find((category) => category.id === section)?.label ?? "Journal";
+}
+
+export function categoryMeta(
+  section: string,
+  categories: CustomCategory[],
+): { href: string; label: string; kicker: string; intro: string } {
+  if (isBuiltinSection(section)) return SECTION_META[section];
+  const custom = categories.find((category) => category.id === section);
+  return {
+    href: categoryHref(section),
+    label: custom?.label ?? "Category",
+    kicker: "Category",
+    intro: "Photographs, short films, and notes saved to this category.",
+  };
 }
 
 export const SECTION_META: Record<

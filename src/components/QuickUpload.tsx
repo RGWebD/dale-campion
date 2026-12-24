@@ -4,24 +4,10 @@ import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from "re
 import { classifyFile, defaultTitle } from "@/lib/files";
 import { capturePoster, readImageSize } from "@/lib/poster";
 import { addPostMedia, createPost } from "@/lib/store";
-import { SECTION_META, type FamilyGroup, type SectionId } from "@/lib/types";
+import { categoryLabel, type FamilyGroup } from "@/lib/types";
+import { CategoryPicker } from "./CategoryPicker";
 import { useArchive } from "./Providers";
 import { useUpload, type UploadDraft } from "./UploadProvider";
-
-const SECTIONS: { id: SectionId; label: string }[] = [
-  { id: "parks", label: "Parks" },
-  { id: "overseas", label: "Overseas" },
-  { id: "nancy", label: "Nancy" },
-  { id: "motorcycle", label: "Motorcycle" },
-  { id: "family", label: "Family" },
-  { id: "journal", label: "Journal" },
-];
-
-const FAMILY: { id: FamilyGroup | ""; label: string }[] = [
-  { id: "", label: "All Family" },
-  { id: "kids", label: "Dale & His Three Kids" },
-  { id: "nancy-reese", label: "Dale, Nancy, Reese & Brother" },
-];
 
 interface Preview {
   file: File;
@@ -37,8 +23,8 @@ export function QuickUpload() {
 
 function QuickUploadForm({ draft }: { draft: UploadDraft }) {
   const { closeUpload, showToast } = useUpload();
-  const { refresh } = useArchive();
-  const [section, setSection] = useState<SectionId>(draft.section);
+  const { archive, refresh } = useArchive();
+  const [section, setSection] = useState(draft.section);
   const [familyGroup, setFamilyGroup] = useState<FamilyGroup | "">(draft.familyGroup ?? "");
   const [files, setFiles] = useState<File[]>(draft.files);
   const [title, setTitle] = useState("");
@@ -113,7 +99,7 @@ function QuickUploadForm({ draft }: { draft: UploadDraft }) {
       });
       await uploadMedia(saved.id);
       await refresh();
-      showToast(`Saved to ${SECTION_META[section].label}`);
+      showToast(`Saved to ${categoryLabel(section, archive.categories)}`);
       closeUpload();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "The upload could not be saved.");
@@ -136,36 +122,12 @@ function QuickUploadForm({ draft }: { draft: UploadDraft }) {
         </div>
 
         <div className="upload-panel-body">
-          <p className="notice">Save to</p>
-          <div className="filter-row">
-            {SECTIONS.map((item) => (
-              <button
-                key={item.id}
-                className="pill pill-lg"
-                type="button"
-                aria-pressed={section === item.id}
-                onClick={() => setSection(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          {section === "family" ? (
-            <div className="filter-row">
-              {FAMILY.map((item) => (
-                <button
-                  key={item.label}
-                  className="pill pill-lg"
-                  type="button"
-                  aria-pressed={familyGroup === item.id}
-                  onClick={() => setFamilyGroup(item.id)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <CategoryPicker
+            value={section}
+            familyGroup={familyGroup}
+            onChange={setSection}
+            onFamilyGroup={setFamilyGroup}
+          />
 
           <label
             className={`upload-drop${dragging ? " is-dragging" : ""}`}
