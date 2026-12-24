@@ -1,0 +1,22 @@
+{
+  "name": "dale-campion",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 43123 --host 127.0.0.1",
+    "build": "vite build && node scripts/pages.mjs",
+    "preview": "vite preview --port 43123 --host 127.0.0.1"
+  },
+  "dependencies": {
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^5.8.3",
+    "vite": "^8.4.6"
+  }
+}
