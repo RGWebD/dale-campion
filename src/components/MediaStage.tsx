@@ -4,20 +4,19 @@ import type { MediaItem } from "@/lib/types";
 import { PhotoCaption } from "./PhotoCaption";
 import { useArchive, useCanEdit } from "./Providers";
 
-function isPortrait(item: MediaItem) {
-  return Boolean(item.width && item.height && item.height > item.width);
-}
-
 /** Even square tiles. Opening one shows the whole picture with its label. */
 export function PhotoGrid({
   items,
   arrange = false,
+  limit,
   selected,
   onSelect,
 }: {
   items: MediaItem[];
   /** The items are one folder, in order, so they can be rearranged. */
   arrange?: boolean;
+  /** Shows this many tiles until the rest are asked for. The viewer always has them all. */
+  limit?: number;
   selected?: string[];
   onSelect?: (id: string) => void;
 }) {
@@ -25,6 +24,8 @@ export function PhotoGrid({
   const canEdit = useCanEdit();
   const [openId, setOpenId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const cut = limit !== undefined && !expanded && items.length > limit;
   const canDrag = arrange && canEdit && !onSelect;
 
   async function dropOn(targetId: string) {
@@ -41,7 +42,7 @@ export function PhotoGrid({
   return (
     <>
       <div className="photo-grid">
-        {items.map((item, index) => {
+        {(cut ? items.slice(0, limit) : items).map((item, index) => {
           const name = item.caption || `${item.kind === "video" ? "Film" : "Photo"} ${index + 1}`;
           return (
             <figure key={item.id} className={dragId === item.id ? "is-dragging" : undefined}>
@@ -74,7 +75,12 @@ export function PhotoGrid({
           );
         })}
       </div>
-      {openId ? <Viewer items={items} id={openId} arrange={arrange} onId={setOpenId} /> : null}
+      {limit !== undefined && items.length > limit ? (
+        <button className="show-all" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Show fewer" : `Show all ${items.length}`}
+        </button>
+      ) : null}
+      {openId && items.some((item) => item.id === openId) ? <Viewer items={items} id={openId} arrange={arrange} onId={setOpenId} /> : null}
     </>
   );
 }
@@ -240,44 +246,5 @@ function Viewer({
         </div>
       ) : null}
     </div>
-  );
-}
-
-export function Cinema({ item, onClose }: { item: MediaItem; onClose: () => void }) {
-  const portrait = isPortrait(item);
-
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return (
-    <div className={`cinema${portrait ? " portrait" : ""}`} role="dialog" aria-modal="true" aria-label="Short film">
-      <div className="overlay-bar">
-        <span>Short film</span>
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
-      </div>
-      <video src={item.src} poster={item.poster ?? undefined} controls autoPlay playsInline />
-    </div>
-  );
-}
-
-export function FeatureFrame({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
-  const portrait = isPortrait(item);
-  return (
-    <button
-      className={`frame ${portrait ? "portrait" : "landscape"}`}
-      type="button"
-      onClick={onOpen}
-      aria-label="Play short film"
-    >
-      <img src={item.poster || item.src} alt="" />
-      <span className="play-mark">Play film</span>
-    </button>
   );
 }

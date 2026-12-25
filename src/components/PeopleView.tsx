@@ -5,7 +5,7 @@ import type { Face, Person } from "@/lib/types";
 import { PhotoGrid } from "./MediaStage";
 import { useArchive, useCanEdit } from "./Providers";
 
-function FaceCrop({ face, src }: { face: Face; src: string }) {
+export function FaceCrop({ face, src }: { face: Face; src: string }) {
   const [x, y, w, h] = face.box;
   const at = (start: number, size: number) => (size >= 1 ? 0 : (start / (1 - size)) * 100);
   return (
