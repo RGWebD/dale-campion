@@ -36,6 +36,7 @@ export interface MediaItem {
   sortOrder: number;
   src: string;
   poster: string | null;
+  caption: string | null;
   place: string | null;
   lat: number | null;
   lng: number | null;
@@ -73,6 +74,9 @@ export interface Post {
   starter: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Set once Dale arranges a section by hand. */
+  position: number | null;
+  coverId: string | null;
   media: MediaItem[];
 }
 
@@ -105,6 +109,29 @@ export interface Archive {
   people: Person[];
   faces: Face[];
   scanned: string[];
+  sectionText: SectionText;
+}
+
+/** Dale's own wording for a section, where he has changed it. */
+export type SectionText = Record<string, { label: string; intro: string }>;
+
+export function sectionMeta(section: string, archive: Pick<Archive, "categories" | "sectionText">) {
+  const meta = categoryMeta(section, archive.categories);
+  const own = archive.sectionText[section];
+  return { ...meta, label: own?.label || meta.label, intro: own?.intro || meta.intro };
+}
+
+/** Hand-arranged order first, then newest. Folders added since the last arranging lead. */
+export function byFolderOrder(a: Post, b: Post): number {
+  return (
+    (a.position ?? -1) - (b.position ?? -1) ||
+    (b.occurredOn ?? b.createdAt).localeCompare(a.occurredOn ?? a.createdAt)
+  );
+}
+
+export function formatDate(value: string | null): string {
+  if (!value) return "";
+  return new Date(`${value}T12:00:00`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 }
 
 export function isBuiltinSection(value: string): value is SectionId {

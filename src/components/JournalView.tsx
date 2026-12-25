@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { categoryLabel, SECTION_META } from "@/lib/types";
+import { sectionMeta } from "@/lib/types";
 import { AddButton } from "./AddButton";
-import { Link } from "./Link";
+import { FolderGrid } from "./FolderGrid";
 import { useArchive } from "./Providers";
 
 const FILTERS: { id: string; label: string }[] = [
@@ -18,6 +18,7 @@ const FILTERS: { id: string; label: string }[] = [
 
 export function JournalView() {
   const { archive } = useArchive();
+  const meta = sectionMeta("journal", archive);
   const [query, setQuery] = useState("");
   const [section, setSection] = useState("all");
   const filters = [
@@ -42,9 +43,9 @@ export function JournalView() {
     <>
       <header className="section-head">
         <div>
-          <p className="kicker">{SECTION_META.journal.kicker}</p>
-          <h1>{SECTION_META.journal.label}</h1>
-          <p>{SECTION_META.journal.intro}</p>
+          <p className="kicker">{meta.kicker}</p>
+          <h1>{meta.label}</h1>
+          <p>{meta.intro}</p>
         </div>
         <AddButton section="journal" />
       </header>
@@ -71,18 +72,7 @@ export function JournalView() {
           </button>
         ))}
       </div>
-      <div className="journal-list">
-        {posts.map((post) => (
-          <Link key={post.id} href={`/journal/${post.id}`} className="journal-row">
-            <p className="meta">
-              {categoryLabel(post.section, archive.categories)}
-              {post.location ? ` · ${post.location}` : ""}
-              {post.occurredOn ? ` · ${post.occurredOn}` : ""}
-            </p>
-            <h3>{post.title}</h3>
-          </Link>
-        ))}
-      </div>
+      <FolderGrid posts={posts} />
     </>
   );
 }

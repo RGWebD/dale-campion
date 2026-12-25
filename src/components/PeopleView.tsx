@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { scanPhotos } from "@/lib/faces";
 import { hidePerson, namePerson, showHiddenPeople, splitFace } from "@/lib/store";
 import type { Face, Person } from "@/lib/types";
-import { MediaOpener } from "./MediaStage";
+import { PhotoGrid } from "./MediaStage";
 import { useArchive, useCanEdit } from "./Providers";
 
 function FaceCrop({ face, src }: { face: Face; src: string }) {
@@ -128,7 +128,7 @@ export function PeopleView() {
               </div>
             </>
           ) : null}
-          <MediaOpener items={[...new Set(open.faces.map((face) => face.mediaId))].map((id) => byId.get(id)!)} />
+          <PhotoGrid items={[...new Set(open.faces.map((face) => face.mediaId))].map((id) => byId.get(id)!)} />
         </section>
       ) : null}
     </>

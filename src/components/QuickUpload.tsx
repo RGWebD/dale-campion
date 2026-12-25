@@ -24,6 +24,7 @@ export function QuickUpload() {
 function QuickUploadForm({ draft }: { draft: UploadDraft }) {
   const { closeUpload, showToast } = useUpload();
   const { archive, refresh } = useArchive();
+  const folder = archive.posts.find((post) => post.id === draft.postId);
   const [section, setSection] = useState(draft.section);
   const [familyGroup, setFamilyGroup] = useState<FamilyGroup | "">(draft.familyGroup ?? "");
   const [files, setFiles] = useState<File[]>(draft.files);
@@ -81,7 +82,7 @@ function QuickUploadForm({ draft }: { draft: UploadDraft }) {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (previews.length === 0 && !title.trim() && !body.trim()) {
+    if (previews.length === 0 && (folder || (!title.trim() && !body.trim()))) {
       setStatus("Add a photo, a clip, or a few words first.");
       return;
     }
@@ -90,7 +91,7 @@ function QuickUploadForm({ draft }: { draft: UploadDraft }) {
     try {
       const photos = previews.filter((item) => item.kind === "photo").length;
       const videos = previews.filter((item) => item.kind === "video").length;
-      const saved = await createPost({
+      const saved = folder ?? await createPost({
         title: title.trim() || defaultTitle(photos, videos, body),
         body,
         section,
@@ -99,7 +100,7 @@ function QuickUploadForm({ draft }: { draft: UploadDraft }) {
       });
       await uploadMedia(saved.id);
       await refresh();
-      showToast(`Saved to ${categoryLabel(section, archive.categories)}`);
+      showToast(`Saved to ${folder?.title ?? categoryLabel(section, archive.categories)}`);
       closeUpload();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "The upload could not be saved.");
@@ -114,7 +115,7 @@ function QuickUploadForm({ draft }: { draft: UploadDraft }) {
         <div className="upload-panel-head">
           <div>
             <p className="kicker">Dale’s Mode</p>
-            <h2 id="upload-title">Add photos and clips</h2>
+            <h2 id="upload-title">{folder ? `Add to ${folder.title}` : "Add photos and clips"}</h2>
           </div>
           <button className="quiet-button" type="button" onClick={closeUpload}>
             Close
@@ -122,12 +123,14 @@ function QuickUploadForm({ draft }: { draft: UploadDraft }) {
         </div>
 
         <div className="upload-panel-body">
-          <CategoryPicker
-            value={section}
-            familyGroup={familyGroup}
-            onChange={setSection}
-            onFamilyGroup={setFamilyGroup}
-          />
+          {folder ? null : (
+            <CategoryPicker
+              value={section}
+              familyGroup={familyGroup}
+              onChange={setSection}
+              onFamilyGroup={setFamilyGroup}
+            />
+          )}
 
           <label
             className={`upload-drop${dragging ? " is-dragging" : ""}`}
@@ -172,6 +175,7 @@ function QuickUploadForm({ draft }: { draft: UploadDraft }) {
             </div>
           ) : null}
 
+          {folder ? null : <>
           <div className="field">
             <label htmlFor="quick-title">Title, if you want one</label>
             <input id="quick-title" value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -195,6 +199,7 @@ function QuickUploadForm({ draft }: { draft: UploadDraft }) {
               <textarea id="quick-body" value={body} onChange={(event) => setBody(event.target.value)} />
             </div>
           ) : null}
+          </>}
 
           {status ? <p className="notice">{status}</p> : null}
         </div>

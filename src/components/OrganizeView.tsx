@@ -95,7 +95,7 @@ export function OrganizeView() {
       {archive.posts.filter((post) => post.media.length > 0).map((post) => (
         <section key={post.id} className="organize-group">
           <h2>{post.title}</h2>
-          <Link href={`/compose?id=${post.id}`} className="text-link">Edit title, category and story</Link>
+          <Link href={`/journal/${post.id}?edit=1`} className="text-link">Edit folder</Link>
           <div className="organize-grid">
             {post.media.map((item, index) => (
               <div key={item.id} className="organize-item">

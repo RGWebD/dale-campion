@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { categoryLabel, SECTION_META, type MediaItem } from "@/lib/types";
+import { sectionMeta, type MediaItem } from "@/lib/types";
 import { AddButton } from "./AddButton";
+import { FolderGrid } from "./FolderGrid";
 import { Link } from "./Link";
 import { Cinema, FeatureFrame } from "./MediaStage";
 import { useArchive } from "./Providers";
@@ -14,14 +15,14 @@ export function HomeView() {
     ?? archive.posts.flatMap((post) => post.media).find((item) => item.src.includes("clip-1"));
   const steam = archive.posts.find((post) => post.id === "post-park-steam-vent")?.media[0]
     ?? archive.posts.flatMap((post) => post.media).find((item) => item.src.includes("clip-2"));
-  const latest = archive.posts.slice(0, 5);
+  const latest = archive.posts.slice(0, 6);
 
   const cards = [
-    SECTION_META.parks,
-    SECTION_META.overseas,
-    SECTION_META.nancy,
-    SECTION_META.motorcycle,
-    SECTION_META.family,
+    sectionMeta("parks", archive),
+    sectionMeta("overseas", archive),
+    sectionMeta("nancy", archive),
+    sectionMeta("motorcycle", archive),
+    sectionMeta("family", archive),
     ...archive.categories.map((category) => ({
       href: `/c/${category.id}`,
       label: category.label,
@@ -29,7 +30,7 @@ export function HomeView() {
       intro: "Photographs, short films, and notes saved to this category.",
     })),
     { href: "/gear", label: "Gear", kicker: "Kit", intro: "Cameras, the motorcycle, travel, and trail gear." },
-    SECTION_META.journal,
+    sectionMeta("journal", archive),
     { href: "/places", label: "Visited Places", kicker: "Log", intro: "Parks, countries, and motorcycle routes." },
   ];
 
@@ -73,24 +74,13 @@ export function HomeView() {
         <div className="section-head">
           <div>
             <p className="kicker">Journal</p>
-            <h2>Latest dispatches</h2>
+            <h2>Latest folders</h2>
           </div>
           <Link href="/journal" className="text-link">
-            All writing
+            See all
           </Link>
         </div>
-        <div className="dispatch-list">
-          {latest.map((post) => (
-            <Link key={post.id} href={`/journal/${post.id}`} className="dispatch">
-              <p className="meta">
-                {categoryLabel(post.section, archive.categories)}
-                {post.location ? ` · ${post.location}` : ""}
-                {post.occurredOn ? ` · ${post.occurredOn}` : ""}
-              </p>
-              <h3>{post.title}</h3>
-            </Link>
-          ))}
-        </div>
+        <FolderGrid posts={latest} />
       </section>
       {cinema ? <Cinema item={cinema} onClose={() => setCinema(null)} /> : null}
     </>

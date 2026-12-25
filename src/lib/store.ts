@@ -16,6 +16,7 @@ import type {
   Place,
   PlaceKind,
   Post,
+  SectionText,
 } from "./types";
 import { isBuiltinSection } from "./types";
 import {
@@ -48,6 +49,7 @@ interface StoredMedia {
   sortOrder: number;
   staticSrc: string | null;
   staticPoster: string | null;
+  caption?: string | null;
   place?: string | null;
   lat?: number | null;
   lng?: number | null;
@@ -67,6 +69,8 @@ interface StoredPost {
   starter: boolean;
   createdAt: string;
   updatedAt: string;
+  position?: number | null;
+  coverId?: string | null;
 }
 
 interface StoredGear {
@@ -89,6 +93,7 @@ interface StoredState {
   people: Person[];
   faces: Face[];
   scanned: string[];
+  sectionText?: SectionText;
   /** Which set of preloaded entries this browser already received. */
   preloadedVersion?: number;
 }
@@ -435,6 +440,7 @@ async function hydrateMedia(row: StoredMedia): Promise<MediaItem> {
     sortOrder: row.sortOrder,
     src,
     poster,
+    caption: row.caption ?? null,
     place: row.place ?? null,
     lat: row.lat ?? null,
     lng: row.lng ?? null,
@@ -527,6 +533,8 @@ export async function loadArchive(): Promise<Archive> {
   const posts: Post[] = state.posts
     .map((post) => ({
       ...post,
+      position: post.position ?? null,
+      coverId: post.coverId ?? null,
       media: media
         .filter((item) => item.postId === post.id)
         .sort((a, b) => a.sortOrder - b.sortOrder),
@@ -547,7 +555,49 @@ export async function loadArchive(): Promise<Archive> {
     people: state.people,
     faces: state.faces,
     scanned: state.scanned,
+    sectionText: state.sectionText ?? {},
   };
+}
+
+export async function labelMedia(id: string, caption: unknown, place: unknown): Promise<void> {
+  const state = await ensureState();
+  const item = state.media.find((entry) => entry.id === id);
+  if (!item) throw new Error("Photograph not found.");
+  item.caption = asOptionalText(caption);
+  item.place = asOptionalText(place);
+  await writeState(state);
+}
+
+export async function reorderMedia(ids: string[]): Promise<void> {
+  const state = await ensureState();
+  for (const item of state.media) {
+    const index = ids.indexOf(item.id);
+    if (index >= 0) item.sortOrder = index;
+  }
+  await writeState(state);
+}
+
+export async function reorderPosts(ids: string[]): Promise<void> {
+  const state = await ensureState();
+  for (const post of state.posts) {
+    const index = ids.indexOf(post.id);
+    if (index >= 0) post.position = index;
+  }
+  await writeState(state);
+}
+
+export async function setCover(postId: string, mediaId: string): Promise<void> {
+  const state = await ensureState();
+  const post = state.posts.find((entry) => entry.id === postId);
+  if (!post) throw new Error("Folder not found.");
+  post.coverId = mediaId;
+  await writeState(state);
+}
+
+export async function setSectionText(section: string, label: unknown, intro: unknown): Promise<void> {
+  const state = await ensureState();
+  state.sectionText = { ...state.sectionText, [section]: { label: asText(label, 60), intro: asText(intro, 240) } };
+  await writeState(state);
 }
 
 function appendOrder(state: StoredState, postId: string): number {
@@ -739,6 +789,7 @@ export async function updatePost(id: string, input: PostInput): Promise<{ id: st
   const section = resolveSection(input.section, state.categories) ?? post.section;
   post.title = asText(input.title, 180) || post.title;
   post.body = asText(input.body, 40000);
+  if (section !== post.section) post.position = null;
   post.section = section;
   post.familyGroup = section === "family" ? asFamilyGroup(input.familyGroup) : null;
   post.location = asOptionalText(input.location);
@@ -975,6 +1026,7 @@ export async function exportArchive(): Promise<Blob> {
     faces: state.faces,
     scanned: state.scanned,
     preloadedVersion: state.preloadedVersion,
+    sectionText: state.sectionText,
     media,
   };
   return new Blob([JSON.stringify(payload)], { type: "application/json" });
@@ -991,6 +1043,7 @@ export async function importArchive(text: string): Promise<void> {
     faces?: unknown;
     scanned?: unknown;
     preloadedVersion?: unknown;
+    sectionText?: unknown;
   };
   if (!Array.isArray(body.posts) || !Array.isArray(body.gear) || !Array.isArray(body.places)) {
     throw new Error("That file is not a Dale Campion archive.");
@@ -1006,7 +1059,14 @@ export async function importArchive(text: string): Promise<void> {
     faces: [],
     scanned: Array.isArray(body.scanned) ? body.scanned.filter((id): id is string => typeof id === "string") : [],
     preloadedVersion: typeof body.preloadedVersion === "number" ? body.preloadedVersion : undefined,
+    sectionText: {},
   };
+
+  if (body.sectionText && typeof body.sectionText === "object") {
+    for (const [id, raw] of Object.entries(body.sectionText as Record<string, Record<string, unknown> | null>)) {
+      next.sectionText![id] = { label: asText(raw?.label, 60), intro: asText(raw?.intro, 240) };
+    }
+  }
 
   for (const raw of Array.isArray(body.people) ? body.people : []) {
     const person = raw as Record<string, unknown>;
@@ -1059,6 +1119,8 @@ export async function importArchive(text: string): Promise<void> {
       starter: Boolean(post.starter),
       createdAt: asText(post.createdAt, 40) || nowIso(),
       updatedAt: asText(post.updatedAt, 40) || nowIso(),
+      position: typeof post.position === "number" ? post.position : null,
+      coverId: asOptionalText(post.coverId, 80),
     });
   }
 
@@ -1121,6 +1183,7 @@ export async function importArchive(text: string): Promise<void> {
       sortOrder: typeof item.sortOrder === "number" ? item.sortOrder : 0,
       staticSrc,
       staticPoster,
+      caption: asOptionalText(item.caption),
       place: asOptionalText(item.place),
       lat: typeof item.lat === "number" ? item.lat : null,
       lng: typeof item.lng === "number" ? item.lng : null,

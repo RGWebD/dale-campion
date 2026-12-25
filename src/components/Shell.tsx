@@ -36,7 +36,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [dropActive, setDropActive] = useState(false);
   const section = sectionFromPath(pathname);
-  const sectionLabel = categoryLabel(section, archive.categories);
+  const folder = archive.posts.find((post) => pathname === `/journal/${post.id}`);
+  const sectionLabel = folder?.title ?? categoryLabel(section, archive.categories);
 
   useEffect(() => {
     if (!canEdit) return;
@@ -71,7 +72,7 @@ export function Shell({ children }: { children: ReactNode }) {
       setDropActive(false);
       const files = Array.from(event.dataTransfer?.files ?? []);
       if (files.length === 0) return;
-      openUpload({ section, files });
+      openUpload(folder ? { section: folder.section, postId: folder.id, files } : { section, files });
     }
 
     window.addEventListener("dragenter", onDragEnter);
@@ -84,7 +85,7 @@ export function Shell({ children }: { children: ReactNode }) {
       window.removeEventListener("dragleave", onDragLeave);
       window.removeEventListener("drop", onDrop);
     };
-  }, [canEdit, openUpload, section]);
+  }, [canEdit, openUpload, section, folder]);
 
   async function onUnlock(event: FormEvent) {
     event.preventDefault();

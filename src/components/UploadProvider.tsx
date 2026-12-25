@@ -14,6 +14,8 @@ export interface UploadDraft {
   section: string;
   familyGroup?: FamilyGroup | "";
   files: File[];
+  /** Adds to this folder instead of starting a new one. */
+  postId?: string;
 }
 
 interface UploadContextValue {
@@ -35,6 +37,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
       section: next?.section ?? "journal",
       familyGroup: next?.familyGroup ?? "",
       files: next?.files ?? [],
+      postId: next?.postId,
     });
   }, []);
 
