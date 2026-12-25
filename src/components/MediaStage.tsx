@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { MediaItem } from "@/lib/types";
+import { PhotoCaption } from "./PhotoCaption";
 
 function isPortrait(item: MediaItem) {
   return Boolean(item.width && item.height && item.height > item.width);
@@ -25,7 +26,7 @@ export function Gallery({
           onClick={() => onOpen(item, index)}
           aria-label={item.kind === "video" ? "Play short film" : "Open photograph"}
         >
-          <img src={item.poster || item.src} alt="" />
+          <img src={item.poster || item.src} alt="" loading="lazy" width={item.width ?? undefined} height={item.height ?? undefined} />
         </button>
       ))}
     </div>
@@ -88,11 +89,24 @@ export function Lightbox({
         <span>
           {index + 1} / {photos.length}
         </span>
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
+        <div className="overlay-actions">
+          {photos.length > 1 ? (
+            <>
+              <button type="button" onClick={() => onIndex((index - 1 + photos.length) % photos.length)}>
+                Previous
+              </button>
+              <button type="button" onClick={() => onIndex((index + 1) % photos.length)}>
+                Next
+              </button>
+            </>
+          ) : null}
+          <button type="button" onClick={onClose}>
+            Close
+          </button>
+        </div>
       </div>
       <img src={current.src} alt="" />
+      <PhotoCaption item={current} />
     </div>
   );
 }

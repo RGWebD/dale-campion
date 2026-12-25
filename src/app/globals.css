@@ -931,3 +931,163 @@ button {
     padding: 22px 16px 0;
   }
 }
+
+.photo-caption {
+  margin: 10px 0 0;
+  color: var(--slate);
+  font-size: 0.95rem;
+}
+
+.photo-caption a {
+  margin-left: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.overlay-actions {
+  display: flex;
+  gap: 22px;
+}
+
+.lightbox .photo-caption {
+  position: absolute;
+  bottom: 14px;
+  left: 18px;
+  right: 18px;
+  margin: 0;
+  text-align: center;
+  color: #faf9f6;
+}
+
+.lightbox img {
+  max-height: 80vh;
+}
+
+.people-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 28px 20px;
+  margin: 28px 0;
+}
+
+.face-crop {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background-color: var(--paper-deep);
+  background-repeat: no-repeat;
+}
+
+.person-card > button {
+  width: 100%;
+  border-radius: 50%;
+}
+
+.person-card > button[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.person-card input {
+  width: 100%;
+  margin-top: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
+  background: transparent;
+  padding: 6px 0;
+}
+
+.person-card .meta {
+  margin: 4px 0 0;
+}
+
+.person-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.person-actions button {
+  min-height: 32px;
+  min-width: 32px;
+}
+
+.person-actions button:disabled,
+.organize-bar button:disabled {
+  opacity: 0.35;
+}
+
+.face-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 28px;
+}
+
+.face-row button {
+  width: 72px;
+}
+
+.organize-bar {
+  position: sticky;
+  top: 112px;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.organize-bar select,
+.organize-bar input {
+  max-width: 200px;
+  border: 1px solid var(--rule-strong);
+  background: transparent;
+  padding: 6px 8px;
+}
+
+.organize-group {
+  padding: 28px 0;
+}
+
+.organize-group h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 500;
+}
+
+.organize-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.organize-item label {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+.organize-item input {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 22px;
+  height: 22px;
+}
+
+.organize-item img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.organize-item label:has(input:checked) {
+  outline: 3px solid var(--ink);
+}

@@ -1,5 +1,6 @@
 import { classifyFile, mimeFromFile } from "./files";
 import { newId } from "./ids";
+import preloaded from "./preloaded.json";
 import { assetUrl } from "./paths";
 import type {
   Archive,
@@ -9,6 +10,9 @@ import type {
   MediaItem,
   MediaKind,
   CustomCategory,
+  DetectedFace,
+  Face,
+  Person,
   Place,
   PlaceKind,
   Post,
@@ -44,6 +48,9 @@ interface StoredMedia {
   sortOrder: number;
   staticSrc: string | null;
   staticPoster: string | null;
+  place?: string | null;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 interface StoredPost {
@@ -79,6 +86,11 @@ interface StoredState {
   places: Place[];
   media: StoredMedia[];
   categories: CustomCategory[];
+  people: Person[];
+  faces: Face[];
+  scanned: string[];
+  /** Which set of preloaded entries this browser already received. */
+  preloadedVersion?: number;
 }
 
 export interface PostInput {
@@ -213,10 +225,18 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+const PRELOADED_VERSION = 1;
+const REPLACED_STARTERS = ["post-nancy-starter", "post-family-nancy-starter"];
+
 function seedState(): StoredState {
   const createdAt = "2026-01-01T00:00:00.000Z";
   return {
+    preloadedVersion: PRELOADED_VERSION,
+    people: [],
+    faces: [],
+    scanned: [],
     posts: [
+      ...(preloaded.posts as StoredPost[]),
       {
         id: "post-ride-country-road",
         title: "Country road ride",
@@ -235,29 +255,14 @@ function seedState(): StoredState {
       {
         id: "post-park-steam-vent",
         title: "Steam on the ridge",
-        body: "A boiling geothermal vent sending thick white steam against a pine-topped earthen ridge. The ground is pale and mineral-stained, with a fallen branch in the foreground.\n\nAdd the park name, the trail, and the photographs from this visit when you are ready.",
+        body: "A boiling geothermal vent sending thick white steam against a pine-topped earthen ridge. The ground is pale and mineral-stained, with a fallen branch in the foreground.\n\nFilmed by Dale at a thermal feature in Yellowstone.",
         section: "parks",
         familyGroup: null,
-        location: null,
+        location: "Yellowstone National Park",
         occurredOn: null,
         routeName: null,
         mileage: null,
         tags: ["geothermal", "short film"],
-        starter: true,
-        createdAt,
-        updatedAt: createdAt,
-      },
-      {
-        id: "post-nancy-starter",
-        title: "Add your first trip with Nancy",
-        body: "This page is ready for the road trips and travels you share with Nancy. Write the story, add photographs, and drop in a short clip from the day.",
-        section: "nancy",
-        familyGroup: null,
-        location: null,
-        occurredOn: null,
-        routeName: null,
-        mileage: null,
-        tags: ["starter"],
         starter: true,
         createdAt,
         updatedAt: createdAt,
@@ -283,21 +288,6 @@ function seedState(): StoredState {
         body: "A quiet place for photographs, short clips, and notes from time with your three kids. Edit this entry or replace it with the first story you want to keep.",
         section: "family",
         familyGroup: "kids",
-        location: null,
-        occurredOn: null,
-        routeName: null,
-        mileage: null,
-        tags: ["starter"],
-        starter: true,
-        createdAt,
-        updatedAt: createdAt,
-      },
-      {
-        id: "post-family-nancy-starter",
-        title: "Add a story with Nancy, Reese, and brother",
-        body: "A place for the blended family archive: Dale, Nancy, Reese, and brother. Add photographs, a short clip, and the story in your own words.",
-        section: "family",
-        familyGroup: "nancy-reese",
         location: null,
         occurredOn: null,
         routeName: null,
@@ -353,6 +343,7 @@ function seedState(): StoredState {
     places: [],
     categories: [],
     media: [
+      ...(preloaded.media as StoredMedia[]),
       {
         id: "media-clip-1",
         postId: "post-ride-country-road",
@@ -444,6 +435,9 @@ async function hydrateMedia(row: StoredMedia): Promise<MediaItem> {
     sortOrder: row.sortOrder,
     src,
     poster,
+    place: row.place ?? null,
+    lat: row.lat ?? null,
+    lng: row.lng ?? null,
   };
 }
 
@@ -451,6 +445,28 @@ function normalizeState(state: StoredState): StoredState {
   return {
     ...state,
     categories: Array.isArray(state.categories) ? state.categories : [],
+    people: Array.isArray(state.people) ? state.people : [],
+    faces: Array.isArray(state.faces) ? state.faces : [],
+    scanned: Array.isArray(state.scanned) ? state.scanned : [],
+  };
+}
+
+/** Adds the preloaded entries once to an archive that was opened before they existed. */
+function addPreloaded(state: StoredState): StoredState {
+  const postIds = new Set(state.posts.map((post) => post.id));
+  const mediaIds = new Set(state.media.map((item) => item.id));
+  const untouched = (post: StoredPost) =>
+    REPLACED_STARTERS.includes(post.id) &&
+    post.updatedAt === post.createdAt &&
+    !state.media.some((item) => item.postId === post.id);
+  return {
+    ...state,
+    preloadedVersion: PRELOADED_VERSION,
+    posts: [
+      ...state.posts.filter((post) => !untouched(post)),
+      ...(preloaded.posts as StoredPost[]).filter((post) => !postIds.has(post.id)),
+    ],
+    media: [...state.media, ...(preloaded.media as StoredMedia[]).filter((item) => !mediaIds.has(item.id))],
   };
 }
 
@@ -458,7 +474,11 @@ async function ensureState(): Promise<StoredState> {
   const existing = await readState();
   if (existing) {
     const normalized = normalizeState(existing);
-    if (!Array.isArray(existing.categories)) await writeState(normalized);
+    if (existing.preloadedVersion !== PRELOADED_VERSION) {
+      const merged = addPreloaded(normalized);
+      await writeState(merged);
+      return merged;
+    }
     return normalized;
   }
   const seeded = seedState();
@@ -519,7 +539,132 @@ export async function loadArchive(): Promise<Archive> {
       ...item,
       photo: media.find((entry) => entry.gearId === item.id) ?? null,
     }));
-  return { posts, gear, places: state.places, categories: state.categories };
+  return {
+    posts,
+    gear,
+    places: state.places,
+    categories: state.categories,
+    people: state.people,
+    faces: state.faces,
+    scanned: state.scanned,
+  };
+}
+
+function appendOrder(state: StoredState, postId: string): number {
+  return state.media.filter((item) => item.postId === postId).reduce((max, item) => Math.max(max, item.sortOrder), -1) + 1;
+}
+
+export async function moveMedia(ids: string[], postId: string): Promise<void> {
+  const state = await ensureState();
+  if (!state.posts.some((post) => post.id === postId)) throw new Error("Entry not found.");
+  let order = appendOrder(state, postId);
+  for (const id of ids) {
+    const item = state.media.find((entry) => entry.id === id);
+    if (!item || item.postId === postId) continue;
+    item.postId = postId;
+    item.sortOrder = order++;
+  }
+  await writeState(state);
+}
+
+export async function nudgeMedia(id: string, step: -1 | 1): Promise<void> {
+  const state = await ensureState();
+  const item = state.media.find((entry) => entry.id === id);
+  if (!item) return;
+  const row = state.media.filter((entry) => entry.postId === item.postId).sort((a, b) => a.sortOrder - b.sortOrder);
+  const from = row.indexOf(item);
+  const to = from + step;
+  if (to < 0 || to >= row.length) return;
+  row.splice(from, 1);
+  row.splice(to, 0, item);
+  row.forEach((entry, index) => {
+    entry.sortOrder = index;
+  });
+  await writeState(state);
+}
+
+export async function setMediaPlace(ids: string[], value: unknown): Promise<void> {
+  const state = await ensureState();
+  for (const item of state.media) if (ids.includes(item.id)) item.place = asOptionalText(value);
+  await writeState(state);
+}
+
+const SAME_PERSON = 0.5;
+
+function faceDistance(a: number[], b: number[]): number {
+  return Math.sqrt(a.reduce((sum, value, index) => sum + (value - b[index]) ** 2, 0));
+}
+
+/** Files each face with the closest known person, or starts a new unnamed one. */
+export async function saveFaces(mediaId: string, found: DetectedFace[]): Promise<void> {
+  const state = await ensureState();
+  if (state.scanned.includes(mediaId)) return;
+  const here = new Set<string>();
+  for (const face of found) {
+    let personId = "";
+    let best = SAME_PERSON;
+    for (const person of state.people) {
+      if (here.has(person.id)) continue;
+      const known = state.faces.filter((entry) => entry.personId === person.id);
+      if (!known.length) continue;
+      const near = known.map((entry) => faceDistance(entry.descriptor, face.descriptor)).sort((a, b) => a - b).slice(0, 3);
+      const distance = near.reduce((sum, value) => sum + value, 0) / near.length;
+      if (distance < best) {
+        best = distance;
+        personId = person.id;
+      }
+    }
+    if (!personId) {
+      personId = newId("person");
+      state.people.push({ id: personId, name: "", hidden: false });
+    }
+    here.add(personId);
+    state.faces.push({ ...face, id: newId("face"), mediaId, personId });
+  }
+  state.scanned.push(mediaId);
+  await writeState(state);
+}
+
+/** Returns the id that now holds the name, since matching names are merged. */
+export async function namePerson(id: string, value: unknown): Promise<string> {
+  const name = asText(value, 80);
+  const state = await ensureState();
+  const person = state.people.find((entry) => entry.id === id);
+  if (!person) return id;
+  const match = name
+    ? state.people.find((entry) => entry.id !== id && entry.name.toLowerCase() === name.toLowerCase())
+    : undefined;
+  if (match) {
+    for (const face of state.faces) if (face.personId === id) face.personId = match.id;
+    state.people = state.people.filter((entry) => entry.id !== id);
+    match.hidden = false;
+  } else {
+    person.name = name;
+  }
+  await writeState(state);
+  return match?.id ?? id;
+}
+
+export async function hidePerson(id: string): Promise<void> {
+  const state = await ensureState();
+  const person = state.people.find((entry) => entry.id === id);
+  if (person) person.hidden = true;
+  await writeState(state);
+}
+
+export async function showHiddenPeople(): Promise<void> {
+  const state = await ensureState();
+  for (const person of state.people) person.hidden = false;
+  await writeState(state);
+}
+
+export async function splitFace(id: string): Promise<void> {
+  const state = await ensureState();
+  const face = state.faces.find((entry) => entry.id === id);
+  if (!face) return;
+  face.personId = newId("person");
+  state.people.push({ id: face.personId, name: "", hidden: false });
+  await writeState(state);
 }
 
 export async function createCategory(labelInput: unknown): Promise<CustomCategory> {
@@ -826,6 +971,10 @@ export async function exportArchive(): Promise<Blob> {
     gear: state.gear,
     places: state.places,
     categories: state.categories,
+    people: state.people,
+    faces: state.faces,
+    scanned: state.scanned,
+    preloadedVersion: state.preloadedVersion,
     media,
   };
   return new Blob([JSON.stringify(payload)], { type: "application/json" });
@@ -838,12 +987,43 @@ export async function importArchive(text: string): Promise<void> {
     places?: unknown;
     categories?: unknown;
     media?: unknown;
+    people?: unknown;
+    faces?: unknown;
+    scanned?: unknown;
+    preloadedVersion?: unknown;
   };
   if (!Array.isArray(body.posts) || !Array.isArray(body.gear) || !Array.isArray(body.places)) {
     throw new Error("That file is not a Dale Campion archive.");
   }
 
-  const next: StoredState = { posts: [], gear: [], places: [], media: [], categories: [] };
+  const next: StoredState = {
+    posts: [],
+    gear: [],
+    places: [],
+    media: [],
+    categories: [],
+    people: [],
+    faces: [],
+    scanned: Array.isArray(body.scanned) ? body.scanned.filter((id): id is string => typeof id === "string") : [],
+    preloadedVersion: typeof body.preloadedVersion === "number" ? body.preloadedVersion : undefined,
+  };
+
+  for (const raw of Array.isArray(body.people) ? body.people : []) {
+    const person = raw as Record<string, unknown>;
+    const id = asText(person.id, 80);
+    if (id) next.people.push({ id, name: asText(person.name, 80), hidden: Boolean(person.hidden) });
+  }
+  const numbers = (value: unknown, length: number): value is number[] =>
+    Array.isArray(value) && value.length === length && value.every((entry) => typeof entry === "number");
+  for (const raw of Array.isArray(body.faces) ? body.faces : []) {
+    const face = raw as Record<string, unknown>;
+    const id = asText(face.id, 80);
+    const mediaId = asText(face.mediaId, 80);
+    const personId = asText(face.personId, 80);
+    if (!id || !mediaId || !next.people.some((person) => person.id === personId)) continue;
+    if (!numbers(face.box, 4) || !numbers(face.descriptor, 128)) continue;
+    next.faces.push({ id, mediaId, personId, box: face.box as Face["box"], descriptor: face.descriptor });
+  }
 
   if (Array.isArray(body.categories)) {
     for (const raw of body.categories) {
@@ -941,6 +1121,9 @@ export async function importArchive(text: string): Promise<void> {
       sortOrder: typeof item.sortOrder === "number" ? item.sortOrder : 0,
       staticSrc,
       staticPoster,
+      place: asOptionalText(item.place),
+      lat: typeof item.lat === "number" ? item.lat : null,
+      lng: typeof item.lng === "number" ? item.lng : null,
     });
     if (!staticSrc && typeof item.bytesBase64 === "string" && item.bytesBase64) {
       await putBlob(id, base64ToBlob(item.bytesBase64, mime));

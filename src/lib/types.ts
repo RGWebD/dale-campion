@@ -36,6 +36,27 @@ export interface MediaItem {
   sortOrder: number;
   src: string;
   poster: string | null;
+  place: string | null;
+  lat: number | null;
+  lng: number | null;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  hidden: boolean;
+}
+
+export interface DetectedFace {
+  /** Left, top, width and height as fractions of the photograph. */
+  box: [number, number, number, number];
+  descriptor: number[];
+}
+
+export interface Face extends DetectedFace {
+  id: string;
+  mediaId: string;
+  personId: string;
 }
 
 export interface Post {
@@ -81,6 +102,9 @@ export interface Archive {
   gear: GearItem[];
   places: Place[];
   categories: CustomCategory[];
+  people: Person[];
+  faces: Face[];
+  scanned: string[];
 }
 
 export function isBuiltinSection(value: string): value is SectionId {

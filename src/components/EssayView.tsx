@@ -5,6 +5,7 @@ import { deletePost } from "@/lib/store";
 import { categoryHref, categoryLabel } from "@/lib/types";
 import { Link } from "./Link";
 import { MediaOpener } from "./MediaStage";
+import { PhotoCaption } from "./PhotoCaption";
 import { useArchive, useCanEdit } from "./Providers";
 
 export function EssayView({ id }: { id: string }) {
@@ -65,8 +66,9 @@ export function EssayView({ id }: { id: string }) {
           {item.kind === "video" ? (
             <video src={item.src} poster={item.poster ?? undefined} controls playsInline />
           ) : (
-            <img src={item.src} alt="" />
+            <img src={item.src} alt="" loading="lazy" width={item.width ?? undefined} height={item.height ?? undefined} />
           )}
+          <PhotoCaption item={item} />
         </figure>
       ))}
       {post.media.length > 1 ? <MediaOpener items={post.media} /> : null}

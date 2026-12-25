@@ -4,6 +4,8 @@ import { GearView } from "./components/GearView";
 import { HomeView } from "./components/HomeView";
 import { JournalView } from "./components/JournalView";
 import { Link } from "./components/Link";
+import { OrganizeView } from "./components/OrganizeView";
+import { PeopleView } from "./components/PeopleView";
 import { PlacesView } from "./components/PlacesView";
 import { Providers } from "./components/Providers";
 import { SectionView } from "./components/SectionView";
@@ -37,6 +39,8 @@ function Routes() {
   if (path.startsWith("/journal/")) return <EssayView id={decodeURIComponent(path.slice("/journal/".length))} />;
   if (path === "/gear") return <GearView />;
   if (path === "/places") return <PlacesView />;
+  if (path === "/people") return <PeopleView />;
+  if (path === "/organize") return <OrganizeView />;
   if (path === "/settings") return <SettingsView />;
   if (path === "/compose") return <ComposeView />;
   const section = SECTIONS.find((item) => path === `/${item}`);

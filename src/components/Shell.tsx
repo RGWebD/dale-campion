@@ -22,6 +22,8 @@ const NAV_END = [
   { href: "/gear", label: "Gear" },
   { href: "/journal", label: "Journal" },
   { href: "/places", label: "Places" },
+  { href: "/people", label: "People" },
+  { href: "/organize", label: "Organize" },
   { href: "/settings", label: "Settings" },
 ];
 
